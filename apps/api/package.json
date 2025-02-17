@@ -1,0 +1,11 @@
+{
+  "name": "@netforge/api",
+  "private": true,
+  "version": "0.0.1",
+  "scripts": {
+    "dev": "echo 'api not yet configured'",
+    "build": "echo 'api not yet configured'",
+    "lint": "echo 'no linting configured yet'",
+    "test": "echo 'no tests configured yet'"
+  }
+}

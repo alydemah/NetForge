@@ -1,0 +1,11 @@
+{
+  "name": "@netforge/web",
+  "private": true,
+  "version": "0.0.1",
+  "scripts": {
+    "dev": "echo 'web app not yet configured'",
+    "build": "echo 'web app not yet configured'",
+    "lint": "echo 'no linting configured yet'",
+    "type-check": "echo 'no type-check configured yet'"
+  }
+}

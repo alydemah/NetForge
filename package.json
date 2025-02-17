@@ -1,0 +1,24 @@
+{
+  "name": "netforge",
+  "private": true,
+  "scripts": {
+    "dev": "turbo dev",
+    "dev:web": "turbo dev --filter=@netforge/web",
+    "dev:api": "turbo dev --filter=@netforge/api",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "type-check": "turbo type-check",
+    "test": "turbo test",
+    "clean": "turbo clean",
+    "docker:build": "docker compose build",
+    "format": "prettier --write \"**/*.{ts,tsx,vue,md,json}\""
+  },
+  "devDependencies": {
+    "turbo": "2.3.3",
+    "prettier": "3.4.2"
+  },
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=20"
+  }
+}

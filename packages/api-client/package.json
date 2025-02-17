@@ -1,0 +1,10 @@
+{
+  "name": "@netforge/api-client",
+  "private": true,
+  "version": "0.0.1",
+  "main": "src/index.ts",
+  "scripts": {
+    "build": "echo 'not yet configured'",
+    "lint": "echo 'not yet configured'"
+  }
+}

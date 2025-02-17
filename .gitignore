@@ -1,0 +1,44 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build outputs
+dist/
+build/
+bin/
+tmp/
+*.exe
+
+# Go
+apps/api/tmp/
+apps/api/bin/
+vendor/
+
+# env files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# turbo
+.turbo/
+
+# test coverage
+coverage/
+*.cover
+*.out
+
+# logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
