@@ -3,9 +3,9 @@
   "private": true,
   "version": "0.0.1",
   "scripts": {
-    "dev": "echo 'api not yet configured'",
-    "build": "echo 'api not yet configured'",
-    "lint": "echo 'no linting configured yet'",
-    "test": "echo 'no tests configured yet'"
+    "dev": "go run ./cmd/server",
+    "build": "go build -o bin/netforge ./cmd/server",
+    "lint": "echo 'golangci-lint not configured yet'",
+    "test": "go test -v ./..."
   }
 }
