@@ -20,6 +20,12 @@ func (c *Client) GetInterfaces() ([]adapter.InterfaceInfo, error) {
 
 	var interfaces []adapter.InterfaceInfo
 	for name, iface := range resp {
+		// Skip interfaces that have no device assigned — these are
+		// placeholders or disabled entries in OPNsense config
+		if iface.Device == "" {
+			continue
+		}
+
 		info := adapter.InterfaceInfo{
 			Name:        name,
 			Device:      iface.Device,
@@ -31,11 +37,16 @@ func (c *Client) GetInterfaces() ([]adapter.InterfaceInfo, error) {
 			Enabled:     iface.Enabled == "1",
 		}
 
-		if len(iface.IPv4) > 0 {
+		// Disabled interfaces may report status as empty string
+		if info.Status == "" {
+			info.Status = "down"
+		}
+
+		if len(iface.IPv4) > 0 && iface.IPv4[0].IPAddr != "" {
 			info.IPv4 = fmt.Sprintf("%s/%s", iface.IPv4[0].IPAddr, iface.IPv4[0].SubnetBits)
 		}
 
-		if len(iface.IPv6) > 0 {
+		if len(iface.IPv6) > 0 && iface.IPv6[0].IPAddr != "" {
 			info.IPv6 = fmt.Sprintf("%s/%s", iface.IPv6[0].IPAddr, iface.IPv6[0].SubnetBits)
 		}
 
