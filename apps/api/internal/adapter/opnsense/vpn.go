@@ -1,6 +1,7 @@
 package opnsense
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 
@@ -13,7 +14,7 @@ func (c *Client) GetVPNStatus() ([]adapter.VPNTunnel, error) {
 	// Fetch OpenVPN instances
 	ovpnTunnels, err := c.getOpenVPNTunnels()
 	if err != nil {
-		// Non-fatal: OpenVPN might not be configured
+		// Non-fatal: OpenVPN might not be configured/installed
 		fmt.Printf("warning: could not fetch openvpn status: %v\n", err)
 	} else {
 		tunnels = append(tunnels, ovpnTunnels...)
@@ -31,7 +32,7 @@ func (c *Client) GetVPNStatus() ([]adapter.VPNTunnel, error) {
 }
 
 func (c *Client) getOpenVPNTunnels() ([]adapter.VPNTunnel, error) {
-	data, err := c.get("/api/openvpn/instances/searchItem")
+	data, err := c.post("/api/openvpn/instances/searchItem", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -61,14 +62,33 @@ func (c *Client) getOpenVPNTunnels() ([]adapter.VPNTunnel, error) {
 }
 
 func (c *Client) getWireGuardTunnels() ([]adapter.VPNTunnel, error) {
-	data, err := c.get("/api/wireguard/general/get")
+	data, err := c.post("/api/wireguard/general/get", nil)
 	if err != nil {
 		return nil, err
 	}
 
-	var resp WireGuardResponse
-	if err := decodeResponse(data, &resp); err != nil {
+	// WireGuard endpoint returns [] when not configured
+	// First try to detect empty array
+	var raw json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, err
+	}
+
+	// Check if response is an empty array
+	trimmed := string(raw)
+	if trimmed == "[]" || trimmed == "null" {
+		return nil, nil
+	}
+
+	// Try parsing as object with peers
+	var resp struct {
+		General struct {
+			Peers []WireGuardPeer `json:"peers"`
+		} `json:"general"`
+	}
+	if err := json.Unmarshal(data, &resp); err != nil {
+		// Might be a different format, skip silently
+		return nil, nil
 	}
 
 	var tunnels []adapter.VPNTunnel

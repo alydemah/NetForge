@@ -3,56 +3,84 @@ package opnsense
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/alydemah/netforge/apps/api/internal/adapter"
 	"github.com/alydemah/netforge/apps/api/internal/model"
 )
 
 func (c *Client) GetSystemInfo() (*model.SystemMetrics, error) {
-	data, err := c.get("/api/core/system/status")
-	if err != nil {
-		return nil, fmt.Errorf("fetching system status: %w", err)
+	metrics := &model.SystemMetrics{}
+
+	// Get CPU and memory from activity headers
+	actData, err := c.post("/api/diagnostics/activity/getActivity", nil)
+	if err == nil {
+		var actResp SystemActivityResponse
+		if decodeResponse(actData, &actResp) == nil {
+			for _, header := range actResp.Headers {
+				// Parse CPU line: "CPU: 10.4% user, 0.0% nice, 5.7% system, 0.0% interrupt, 83.8% idle"
+				if strings.HasPrefix(header, "CPU:") {
+					parts := strings.Split(header, ",")
+					for _, p := range parts {
+						p = strings.TrimSpace(p)
+						if strings.HasSuffix(p, "idle") {
+							idleStr := strings.TrimSuffix(strings.TrimSpace(strings.Fields(p)[0]), "%")
+							if idle, err := strconv.ParseFloat(idleStr, 64); err == nil {
+								metrics.CPU = 100.0 - idle
+							}
+						}
+					}
+				}
+				// Parse Mem line: "Mem: 357M Active, 1059M Inact, 13G Wired, 56K Buf, 16G Free"
+				if strings.HasPrefix(header, "Mem:") {
+					metrics.Memory = parseMemoryUsage(header)
+				}
+			}
+		}
 	}
 
-	var resp SystemStatusResponse
-	if err := decodeResponse(data, &resp); err != nil {
-		return nil, err
+	// Get version from firmware status
+	fwData, err := c.post("/api/core/firmware/status", nil)
+	if err == nil {
+		var fwResp FirmwareStatusResponse
+		if decodeResponse(fwData, &fwResp) == nil {
+			metrics.Version = fwResp.ProductVersion
+		}
 	}
 
-	cpu, _ := strconv.ParseFloat(resp.CPU.Used, 64)
-	mem, _ := strconv.ParseFloat(resp.Memory.Used, 64)
-	disk, _ := strconv.ParseFloat(resp.Disk.Used, 64)
-
-	return &model.SystemMetrics{
-		CPU:     cpu,
-		Memory:  mem,
-		Disk:    disk,
-		Version: resp.Versions.OPNsense,
-	}, nil
+	return metrics, nil
 }
 
 func (c *Client) GetGateways() ([]model.GatewayMetrics, error) {
-	data, err := c.get("/api/routes/gateway/searchItem")
+	data, err := c.post("/api/routes/gateway/status", nil)
 	if err != nil {
 		return nil, fmt.Errorf("fetching gateways: %w", err)
 	}
 
-	var resp GatewaySearchResponse
+	var resp GatewayStatusResponse
 	if err := decodeResponse(data, &resp); err != nil {
 		return nil, err
 	}
 
 	var gateways []model.GatewayMetrics
-	for _, row := range resp.Rows {
-		delay, _ := strconv.ParseFloat(row.Delay, 64)
-		loss, _ := strconv.ParseFloat(row.Loss, 64)
+	for _, item := range resp.Items {
+		delay := 0.0
+		loss := 0.0
+
+		// Delay and loss can be "~" when not measured
+		if item.Delay != "~" && item.Delay != "" {
+			delay, _ = strconv.ParseFloat(strings.TrimSuffix(item.Delay, " ms"), 64)
+		}
+		if item.Loss != "~" && item.Loss != "" {
+			loss, _ = strconv.ParseFloat(strings.TrimSuffix(item.Loss, " %"), 64)
+		}
 
 		gateways = append(gateways, model.GatewayMetrics{
-			Name:      row.Name,
-			Address:   row.Address,
+			Name:      item.Name,
+			Address:   item.Address,
 			LatencyMs: delay,
 			LossPct:   loss,
-			Status:    row.Status,
+			Status:    item.StatusTranslated,
 		})
 	}
 
@@ -61,20 +89,65 @@ func (c *Client) GetGateways() ([]model.GatewayMetrics, error) {
 
 func (c *Client) GetInterfaceTraffic(ifname string) (*adapter.TrafficStats, error) {
 	path := fmt.Sprintf("/api/diagnostics/traffic/top/%s", ifname)
-	data, err := c.get(path)
+	data, err := c.post(path, nil)
 	if err != nil {
 		return nil, fmt.Errorf("fetching traffic for %s: %w", ifname, err)
 	}
 
-	// OPNsense returns a complex nested structure for traffic data,
-	// we simplify it into our model
 	var raw map[string]interface{}
 	if err := decodeResponse(data, &raw); err != nil {
 		return nil, err
 	}
 
-	// TODO: parse the nested traffic structure properly
 	return &adapter.TrafficStats{
 		Interface: ifname,
 	}, nil
+}
+
+// parseMemoryUsage parses the "Mem:" header from activity output.
+// Format: "Mem: 357M Active, 1059M Inact, 13G Wired, 56K Buf, 16G Free"
+func parseMemoryUsage(header string) float64 {
+	header = strings.TrimPrefix(header, "Mem: ")
+	parts := strings.Split(header, ",")
+
+	var totalMB, freeMB float64
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		fields := strings.Fields(p)
+		if len(fields) < 2 {
+			continue
+		}
+		val := parseSizeToMB(fields[0])
+		totalMB += val
+		if fields[1] == "Free" {
+			freeMB = val
+		}
+	}
+
+	if totalMB > 0 {
+		return ((totalMB - freeMB) / totalMB) * 100.0
+	}
+	return 0
+}
+
+func parseSizeToMB(s string) float64 {
+	s = strings.TrimSpace(s)
+	if len(s) == 0 {
+		return 0
+	}
+	suffix := s[len(s)-1]
+	numStr := s[:len(s)-1]
+	val, _ := strconv.ParseFloat(numStr, 64)
+
+	switch suffix {
+	case 'K':
+		return val / 1024.0
+	case 'M':
+		return val
+	case 'G':
+		return val * 1024.0
+	case 'T':
+		return val * 1024.0 * 1024.0
+	}
+	return val
 }

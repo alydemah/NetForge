@@ -3,27 +3,38 @@ package opnsense
 // OPNsense API response types
 // These map directly to the JSON structures returned by the OPNsense REST API
 
+// Interface config: GET /api/diagnostics/interface/getInterfaceConfig
+// Returns map of device name -> config (e.g. "igc0": {...})
 type InterfaceConfigResponse map[string]InterfaceConfig
 
 type InterfaceConfig struct {
-	Device      string `json:"device"`
-	Description string `json:"description"`
-	Status      string `json:"status"`
-	Enabled     string `json:"enabled"`
-	IPv4        []struct {
-		IPAddr  string `json:"ipaddr"`
-		SubnetBits string `json:"subnetbits"`
-	} `json:"ipv4"`
-	IPv6        []struct {
-		IPAddr     string `json:"ipaddr"`
-		SubnetBits string `json:"subnetbits"`
-	} `json:"ipv6"`
-	MacAddr string `json:"macaddr"`
-	Media   string `json:"media"`
-	MTU     string `json:"mtu"`
-	Gateway string `json:"gateway"`
+	Flags       []string `json:"flags"`
+	MacAddr     string   `json:"macaddr"`
+	MTU         string   `json:"mtu"`
+	Media       string   `json:"media"`
+	IPv4        []IPv4Config `json:"ipv4"`
+	IPv6        []IPv6Config `json:"ipv6"`
+	Description string   `json:"description"`
+	Device      string   `json:"device"`
+	Enabled     string   `json:"enabled"`
+	Status      string   `json:"status"`
+	Gateway     string   `json:"gateway"`
 }
 
+type IPv4Config struct {
+	IPAddr     string `json:"ipaddr"`
+	SubnetBits int    `json:"subnetbits"`
+	Tunnel     bool   `json:"tunnel"`
+}
+
+type IPv6Config struct {
+	IPAddr     string `json:"ipaddr"`
+	SubnetBits int    `json:"subnetbits"`
+	LinkLocal  bool   `json:"link-local"`
+	Tunnel     bool   `json:"tunnel"`
+}
+
+// VLAN search: POST /api/interfaces/vlan_settings/searchItem
 type VLANSearchResponse struct {
 	Rows     []VLANRow `json:"rows"`
 	RowCount int       `json:"rowCount"`
@@ -39,6 +50,7 @@ type VLANRow struct {
 	Description string `json:"descr"`
 }
 
+// Rule search: POST /api/firewall/filter/searchRule
 type RuleSearchResponse struct {
 	Rows     []RuleRow `json:"rows"`
 	RowCount int       `json:"rowCount"`
@@ -60,6 +72,7 @@ type RuleRow struct {
 	Sequence    string `json:"sequence"`
 }
 
+// DHCP leases: POST /api/dhcpv4/leases/searchLease
 type DHCPLeaseSearchResponse struct {
 	Rows     []DHCPLeaseRow `json:"rows"`
 	RowCount int            `json:"rowCount"`
@@ -76,17 +89,20 @@ type DHCPLeaseRow struct {
 	Type     string `json:"type"`
 }
 
-type ARPResponse struct {
-	Rows []ARPRow `json:"rows"`
-}
-
+// ARP table: POST /api/diagnostics/interface/getArp
+// Returns a plain JSON array (not wrapped in an object)
 type ARPRow struct {
-	IP        string `json:"ip"`
-	MAC       string `json:"mac"`
-	Interface string `json:"intf"`
-	Hostname  string `json:"hostname"`
+	IP              string `json:"ip"`
+	MAC             string `json:"mac"`
+	Interface       string `json:"intf"`
+	IntfDescription string `json:"intf_description"`
+	Hostname        string `json:"hostname"`
+	Manufacturer    string `json:"manufacturer"`
+	Expired         bool   `json:"expired"`
+	Permanent       bool   `json:"permanent"`
 }
 
+// Routes: POST /api/routes/routes/searchRoute
 type RouteSearchResponse struct {
 	Rows     []RouteRow `json:"rows"`
 	RowCount int        `json:"rowCount"`
@@ -101,34 +117,45 @@ type RouteRow struct {
 	Type        string `json:"type"`
 }
 
-type GatewaySearchResponse struct {
-	Rows []GatewayRow `json:"rows"`
+// Gateways: POST /api/routes/gateway/status
+type GatewayStatusResponse struct {
+	Items  []GatewayItem `json:"items"`
+	Status string        `json:"status"`
 }
 
-type GatewayRow struct {
-	Name    string `json:"name"`
-	Address string `json:"address"`
-	Status  string `json:"status_translated"`
-	Delay   string `json:"delay"`
-	Loss    string `json:"loss"`
+type GatewayItem struct {
+	Name             string `json:"name"`
+	Address          string `json:"address"`
+	Status           string `json:"status"`
+	StatusTranslated string `json:"status_translated"`
+	Delay            string `json:"delay"`
+	Loss             string `json:"loss"`
+	StdDev           string `json:"stddev"`
 }
 
-type SystemStatusResponse struct {
-	CPU    struct {
-		Used string `json:"used"`
-	} `json:"cpu"`
+// System activity: POST /api/diagnostics/activity/getActivity
+type SystemActivityResponse struct {
+	Headers []string `json:"headers"`
+}
+
+// Firmware status: POST /api/core/firmware/status
+type FirmwareStatusResponse struct {
+	ProductVersion string `json:"product_version"`
+	OSVersion      string `json:"os_version"`
+	Connection     string `json:"connection"`
+}
+
+// System resources: POST /api/diagnostics/system/systemResources
+type SystemResourcesResponse struct {
 	Memory struct {
-		Used string `json:"used"`
+		Total     string `json:"total"`
+		TotalFrmt string `json:"total_frmt"`
+		Used      int64  `json:"used"`
+		UsedFrmt  string `json:"used_frmt"`
 	} `json:"memory"`
-	Disk struct {
-		Used string `json:"used"`
-	} `json:"disk"`
-	Uptime string `json:"uptime"`
-	Versions struct {
-		OPNsense string `json:"OPNsense"`
-	} `json:"versions"`
 }
 
+// VPN instances: POST /api/openvpn/instances/searchItem
 type VPNInstanceResponse struct {
 	Rows []VPNInstanceRow `json:"rows"`
 }
@@ -143,19 +170,15 @@ type VPNInstanceRow struct {
 	RemoteAddr string `json:"server_addr"`
 }
 
-type WireGuardResponse struct {
-	General struct {
-		Peers []WireGuardPeer `json:"peers"`
-	} `json:"general"`
-}
-
+// WireGuard: POST /api/wireguard/general/get
+// Returns an empty array [] when not configured,
+// or the WireGuard config when active
 type WireGuardPeer struct {
-	Name           string `json:"name"`
-	Enabled        string `json:"enabled"`
-	Endpoint       string `json:"serveraddress"`
-	EndpointPort   string `json:"serverport"`
-	AllowedIPs     string `json:"allowedips"`
-	LastHandshake  string `json:"last_handshake"`
-	TransferRx     string `json:"transfer_rx"`
-	TransferTx     string `json:"transfer_tx"`
+	Name         string `json:"name"`
+	Enabled      string `json:"enabled"`
+	Endpoint     string `json:"serveraddress"`
+	EndpointPort string `json:"serverport"`
+	AllowedIPs   string `json:"allowedips"`
+	TransferRx   string `json:"transfer_rx"`
+	TransferTx   string `json:"transfer_tx"`
 }

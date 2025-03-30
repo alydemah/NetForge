@@ -1,6 +1,7 @@
 package opnsense
 
 import (
+	"bytes"
 	"crypto/tls"
 	"encoding/json"
 	"fmt"
@@ -67,6 +68,22 @@ func (c *Client) doRequest(method, path string, body io.Reader) ([]byte, error) 
 
 func (c *Client) get(path string) ([]byte, error) {
 	return c.doRequest(http.MethodGet, path, nil)
+}
+
+// post sends a POST request with an optional JSON body.
+// OPNsense search endpoints require POST with a JSON body.
+func (c *Client) post(path string, body interface{}) ([]byte, error) {
+	var reader io.Reader
+	if body != nil {
+		data, err := json.Marshal(body)
+		if err != nil {
+			return nil, fmt.Errorf("marshaling request body: %w", err)
+		}
+		reader = bytes.NewReader(data)
+	} else {
+		reader = bytes.NewReader([]byte("{}"))
+	}
+	return c.doRequest(http.MethodPost, path, reader)
 }
 
 // decodeResponse is a generic helper to unmarshal JSON responses

@@ -8,7 +8,7 @@ import (
 )
 
 func (c *Client) GetFirewallRules() ([]model.FirewallRule, error) {
-	data, err := c.get("/api/firewall/filter/searchRule")
+	data, err := c.post("/api/firewall/filter/searchRule", nil)
 	if err != nil {
 		return nil, fmt.Errorf("fetching firewall rules: %w", err)
 	}

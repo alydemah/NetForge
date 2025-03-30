@@ -3,12 +3,13 @@ package opnsense
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/alydemah/netforge/apps/api/internal/adapter"
 )
 
 func (c *Client) GetInterfaces() ([]adapter.InterfaceInfo, error) {
-	data, err := c.get("/api/diagnostics/interface/getInterfaceConfig")
+	data, err := c.post("/api/diagnostics/interface/getInterfaceConfig", nil)
 	if err != nil {
 		return nil, fmt.Errorf("fetching interfaces: %w", err)
 	}
@@ -19,35 +20,39 @@ func (c *Client) GetInterfaces() ([]adapter.InterfaceInfo, error) {
 	}
 
 	var interfaces []adapter.InterfaceInfo
-	for name, iface := range resp {
-		// Skip interfaces that have no device assigned — these are
-		// placeholders or disabled entries in OPNsense config
-		if iface.Device == "" {
-			continue
+	for deviceName, iface := range resp {
+		// The map key is the device name (e.g. "igc0", "igc1")
+		// Determine status from flags
+		status := "down"
+		for _, flag := range iface.Flags {
+			if flag == "up" {
+				status = "up"
+				break
+			}
+		}
+
+		name := iface.Description
+		if name == "" {
+			name = deviceName
 		}
 
 		info := adapter.InterfaceInfo{
-			Name:        name,
-			Device:      iface.Device,
+			Name:       name,
+			Device:     deviceName,
 			Description: iface.Description,
-			Status:      iface.Status,
-			MacAddress:  iface.MacAddr,
-			Media:       iface.Media,
-			Gateway:     iface.Gateway,
-			Enabled:     iface.Enabled == "1",
-		}
-
-		// Disabled interfaces may report status as empty string
-		if info.Status == "" {
-			info.Status = "down"
+			Status:     status,
+			MacAddress: iface.MacAddr,
+			Media:      iface.Media,
+			Gateway:    iface.Gateway,
+			Enabled:    status == "up",
 		}
 
 		if len(iface.IPv4) > 0 && iface.IPv4[0].IPAddr != "" {
-			info.IPv4 = fmt.Sprintf("%s/%s", iface.IPv4[0].IPAddr, iface.IPv4[0].SubnetBits)
+			info.IPv4 = fmt.Sprintf("%s/%d", iface.IPv4[0].IPAddr, iface.IPv4[0].SubnetBits)
 		}
 
-		if len(iface.IPv6) > 0 && iface.IPv6[0].IPAddr != "" {
-			info.IPv6 = fmt.Sprintf("%s/%s", iface.IPv6[0].IPAddr, iface.IPv6[0].SubnetBits)
+		if len(iface.IPv6) > 0 && iface.IPv6[0].IPAddr != "" && !iface.IPv6[0].LinkLocal {
+			info.IPv6 = fmt.Sprintf("%s/%d", iface.IPv6[0].IPAddr, iface.IPv6[0].SubnetBits)
 		}
 
 		if iface.MTU != "" {
@@ -62,7 +67,7 @@ func (c *Client) GetInterfaces() ([]adapter.InterfaceInfo, error) {
 }
 
 func (c *Client) GetVLANs() ([]adapter.VLANInfo, error) {
-	data, err := c.get("/api/interfaces/vlan_settings/searchItem")
+	data, err := c.post("/api/interfaces/vlan_settings/searchItem", nil)
 	if err != nil {
 		return nil, fmt.Errorf("fetching vlans: %w", err)
 	}
@@ -87,18 +92,24 @@ func (c *Client) GetVLANs() ([]adapter.VLANInfo, error) {
 }
 
 func (c *Client) TestConnection() (*adapter.ConnectionTestResult, error) {
-	data, err := c.get("/api/core/system/status")
+	// Use firmware status to get the OPNsense version
+	data, err := c.post("/api/core/firmware/status", nil)
 	if err != nil {
 		return nil, fmt.Errorf("testing connection: %w", err)
 	}
 
-	var resp SystemStatusResponse
+	var resp FirmwareStatusResponse
 	if err := decodeResponse(data, &resp); err != nil {
 		return nil, err
 	}
 
+	version := resp.ProductVersion
+	if version == "" {
+		version = "unknown"
+	}
+
 	return &adapter.ConnectionTestResult{
 		Status:  "connected",
-		Version: resp.Versions.OPNsense,
+		Version: fmt.Sprintf("OPNsense %s", strings.TrimSpace(version)),
 	}, nil
 }

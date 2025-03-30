@@ -7,7 +7,7 @@ import (
 )
 
 func (c *Client) GetDHCPLeases() ([]adapter.DHCPLease, error) {
-	data, err := c.get("/api/dhcpv4/leases/searchLease")
+	data, err := c.post("/api/dhcpv4/leases/searchLease", nil)
 	if err != nil {
 		return nil, fmt.Errorf("fetching dhcp leases: %w", err)
 	}
@@ -34,22 +34,23 @@ func (c *Client) GetDHCPLeases() ([]adapter.DHCPLease, error) {
 }
 
 func (c *Client) GetARPTable() ([]adapter.ARPEntry, error) {
-	data, err := c.get("/api/diagnostics/interface/getArp")
+	data, err := c.post("/api/diagnostics/interface/getArp", nil)
 	if err != nil {
 		return nil, fmt.Errorf("fetching arp table: %w", err)
 	}
 
-	var resp ARPResponse
-	if err := decodeResponse(data, &resp); err != nil {
+	// ARP endpoint returns a plain JSON array, not wrapped in an object
+	var rows []ARPRow
+	if err := decodeResponse(data, &rows); err != nil {
 		return nil, err
 	}
 
 	var entries []adapter.ARPEntry
-	for _, row := range resp.Rows {
+	for _, row := range rows {
 		entries = append(entries, adapter.ARPEntry{
 			IP:        row.IP,
 			MAC:       row.MAC,
-			Interface: row.Interface,
+			Interface: row.IntfDescription,
 			Hostname:  row.Hostname,
 		})
 	}
@@ -58,7 +59,7 @@ func (c *Client) GetARPTable() ([]adapter.ARPEntry, error) {
 }
 
 func (c *Client) GetRoutes() ([]adapter.RouteEntry, error) {
-	data, err := c.get("/api/routes/routes/searchRoute")
+	data, err := c.post("/api/routes/routes/searchRoute", nil)
 	if err != nil {
 		return nil, fmt.Errorf("fetching routing table: %w", err)
 	}
