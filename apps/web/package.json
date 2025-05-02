@@ -1,11 +1,34 @@
 {
   "name": "@netforge/web",
   "private": true,
-  "version": "0.0.1",
+  "version": "0.1.0",
+  "type": "module",
   "scripts": {
-    "dev": "echo 'web app not yet configured'",
-    "build": "echo 'web app not yet configured'",
-    "lint": "echo 'no linting configured yet'",
-    "type-check": "echo 'no type-check configured yet'"
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "type-check": "vue-tsc --noEmit",
+    "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx --fix"
+  },
+  "dependencies": {
+    "@netforge/api-client": "workspace:*",
+    "@netforge/shared-types": "workspace:*",
+    "vue": "3.5.13",
+    "vue-router": "4.5.0",
+    "pinia": "2.3.1",
+    "axios": "1.8.4",
+    "cytoscape": "3.30.4",
+    "d3": "7.9.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "5.2.3",
+    "vite": "5.4.19",
+    "vue-tsc": "2.2.8",
+    "typescript": "5.8.3",
+    "tailwindcss": "3.4.17",
+    "postcss": "8.5.3",
+    "autoprefixer": "10.4.21",
+    "@types/d3": "7.4.3",
+    "@types/cytoscape": "3.21.8"
   }
 }
