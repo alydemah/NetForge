@@ -26,9 +26,18 @@ export const useTopologyStore = defineStore('topology', () => {
     selectedNodeId.value = id
   }
 
-  async function fetchTopology(firewallId: string) {
-    loading.value = true
+  function clearTopology() {
+    nodes.value = []
+    edges.value = []
+    summary.value = null
+    selectedNodeId.value = null
+    lastSync.value = null
     error.value = null
+  }
+
+  async function fetchTopology(firewallId: string) {
+    clearTopology()
+    loading.value = true
     try {
       const data = await api.topology.getTopology(firewallId)
       nodes.value = data.graph.nodes
