@@ -4,13 +4,19 @@ import { WebSocketClient } from '@netforge/api-client'
 export function useWebSocket(url: () => string | null) {
   const connected = ref(false)
   let client: WebSocketClient | null = null
+  const pendingHandlers: Array<{ event: string; handler: (data: unknown) => void }> = []
 
   function connect(wsUrl: string) {
     disconnect()
     client = new WebSocketClient(wsUrl)
-    client.on('open', () => { connected.value = true })
-    client.on('close', () => { connected.value = false })
+
+    // Re-register any handlers that were added before connect
+    for (const { event, handler } of pendingHandlers) {
+      client.on(event, handler)
+    }
+
     client.connect()
+    connected.value = true
   }
 
   function disconnect() {
@@ -20,10 +26,15 @@ export function useWebSocket(url: () => string | null) {
   }
 
   function on(event: string, handler: (data: unknown) => void) {
+    pendingHandlers.push({ event, handler })
     client?.on(event, handler)
   }
 
   function off(event: string, handler: (data: unknown) => void) {
+    const idx = pendingHandlers.findIndex(
+      (h) => h.event === event && h.handler === handler
+    )
+    if (idx !== -1) pendingHandlers.splice(idx, 1)
     client?.off(event, handler)
   }
 
