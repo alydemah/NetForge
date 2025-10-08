@@ -78,6 +78,26 @@ function initCytoscape() {
         },
       },
       {
+        selector: 'node[nodeType="firewall"]',
+        style: { shape: 'diamond', width: 50, height: 50 },
+      },
+      {
+        selector: 'node[nodeType="gateway"]',
+        style: { shape: 'round-rectangle', width: 45, height: 35 },
+      },
+      {
+        selector: 'node[nodeType="vpn"]',
+        style: { shape: 'round-rectangle', width: 40, height: 30 },
+      },
+      {
+        selector: 'node[nodeType="vlan"]',
+        style: { shape: 'tag', width: 35, height: 35 },
+      },
+      {
+        selector: 'node[nodeType="device"]',
+        style: { width: 30, height: 30 },
+      },
+      {
         selector: 'edge',
         style: {
           width: 2,
