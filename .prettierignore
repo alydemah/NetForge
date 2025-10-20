@@ -1,0 +1,9 @@
+node_modules
+dist
+build
+bin
+tmp
+*.go
+go.mod
+go.sum
+pnpm-lock.yaml
