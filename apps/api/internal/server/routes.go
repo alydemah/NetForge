@@ -14,6 +14,7 @@ func (s *Server) setupRoutes() {
 		c.JSON(http.StatusOK, gin.H{
 			"status":  "ok",
 			"service": "netforge",
+			"version": "0.1.0",
 		})
 	})
 
