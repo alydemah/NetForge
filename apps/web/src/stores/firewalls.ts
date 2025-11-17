@@ -27,7 +27,7 @@ export const useFirewallStore = defineStore('firewalls', () => {
     loading.value = true
     error.value = null
     try {
-      firewalls.value = await api.firewalls.list()
+      firewalls.value = (await api.firewalls.list()) ?? []
       if (!activeFirewallId.value && firewalls.value.length > 0) {
         const savedId = localStorage.getItem('netforge:activeFirewall')
         const found = firewalls.value.find((fw) => fw.id === savedId)

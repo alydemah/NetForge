@@ -24,6 +24,9 @@ func (h *FirewallHandler) List(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	if firewalls == nil {
+		firewalls = []model.Firewall{}
+	}
 	c.JSON(http.StatusOK, firewalls)
 }
 

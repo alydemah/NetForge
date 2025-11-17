@@ -28,6 +28,7 @@ type FirewallRule struct {
 	Enabled     bool       `json:"enabled"`
 	Log         bool       `json:"log"`
 	Sequence    int        `json:"sequence"`
+	IPProtocol  string     `json:"ip_protocol,omitempty"`
 }
 
 type RuleChange struct {

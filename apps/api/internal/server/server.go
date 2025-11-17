@@ -71,7 +71,7 @@ func New(cfg *config.Config) (*Server, error) {
 	s.topologyHandler = handler.NewTopologyHandler(fwService, snapRepo)
 	s.rulesHandler = handler.NewRulesHandler(fwService, ruleService)
 	s.networkHandler = handler.NewNetworkHandler(fwRepo)
-	s.metricsHandler = handler.NewMetricsHandler(metricsRepo)
+	s.metricsHandler = handler.NewMetricsHandler(metricsRepo, fwRepo)
 	s.wsHub = handler.NewWSHub()
 
 	// Initialize poller

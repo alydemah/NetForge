@@ -23,11 +23,11 @@ export const useRulesStore = defineStore('rules', () => {
     loading.value = true
     error.value = null
     try {
-      rules.value = await api.rules.list(firewallId, {
+      rules.value = (await api.rules.list(firewallId, {
         interface: filterInterface.value || undefined,
         action: filterAction.value || undefined,
         search: searchQuery.value || undefined,
-      })
+      })) ?? []
     } catch (err) {
       error.value = err instanceof Error ? err.message : 'Failed to fetch rules'
     } finally {

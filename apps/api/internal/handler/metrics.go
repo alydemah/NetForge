@@ -7,15 +7,17 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/alydemah/netforge/apps/api/internal/adapter/opnsense"
 	"github.com/alydemah/netforge/apps/api/internal/repository"
 )
 
 type MetricsHandler struct {
 	metricsRepo *repository.MetricsRepository
+	fwRepo      *repository.FirewallRepository
 }
 
-func NewMetricsHandler(metricsRepo *repository.MetricsRepository) *MetricsHandler {
-	return &MetricsHandler{metricsRepo: metricsRepo}
+func NewMetricsHandler(metricsRepo *repository.MetricsRepository, fwRepo *repository.FirewallRepository) *MetricsHandler {
+	return &MetricsHandler{metricsRepo: metricsRepo, fwRepo: fwRepo}
 }
 
 func (h *MetricsHandler) GetMetrics(c *gin.Context) {
@@ -25,26 +27,62 @@ func (h *MetricsHandler) GetMetrics(c *gin.Context) {
 		return
 	}
 
+	// If interface query param is provided, return historical metrics from DB
 	ifaceName := c.Query("interface")
-	if ifaceName == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "interface query parameter required"})
+	if ifaceName != "" {
+		since := time.Now().Add(-1 * time.Hour)
+		if sinceStr := c.Query("since"); sinceStr != "" {
+			if parsed, err := time.Parse(time.RFC3339, sinceStr); err == nil {
+				since = parsed
+			}
+		}
+
+		metrics, err := h.metricsRepo.GetHistory(id, ifaceName, since)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		c.JSON(http.StatusOK, metrics)
 		return
 	}
 
-	since := time.Now().Add(-1 * time.Hour)
-	if sinceStr := c.Query("since"); sinceStr != "" {
-		if parsed, err := time.Parse(time.RFC3339, sinceStr); err == nil {
-			since = parsed
+	// No interface param — return live overview from firewall
+	fw, err := h.fwRepo.GetByID(id)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "firewall not found"})
+		return
+	}
+
+	client := opnsense.NewClient(fw.APIURL, fw.APIKey, fw.APISecret, fw.VerifyTLS)
+
+	type metricsResponse struct {
+		Interfaces []interface{} `json:"interfaces"`
+		System     interface{}   `json:"system"`
+		Gateways   []interface{} `json:"gateways"`
+	}
+
+	resp := metricsResponse{
+		Interfaces: []interface{}{},
+		Gateways:   []interface{}{},
+	}
+
+	if sysInfo, err := client.GetSystemInfo(); err == nil {
+		resp.System = sysInfo
+	}
+
+	if gateways, err := client.GetGateways(); err == nil {
+		for _, gw := range gateways {
+			resp.Gateways = append(resp.Gateways, gw)
 		}
 	}
 
-	metrics, err := h.metricsRepo.GetHistory(id, ifaceName, since)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
+	if ifaces, err := client.GetInterfaces(); err == nil {
+		for _, iface := range ifaces {
+			resp.Interfaces = append(resp.Interfaces, iface)
+		}
 	}
 
-	c.JSON(http.StatusOK, metrics)
+	c.JSON(http.StatusOK, resp)
 }
 
 func (h *MetricsHandler) GetLatestMetrics(c *gin.Context) {

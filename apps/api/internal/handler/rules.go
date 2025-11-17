@@ -41,6 +41,9 @@ func (h *RulesHandler) ListRules(c *gin.Context) {
 	search := c.Query("search")
 
 	filtered := filterRules(rules, iface, action, search)
+	if filtered == nil {
+		filtered = []model.FirewallRule{}
+	}
 	c.JSON(http.StatusOK, filtered)
 }
 

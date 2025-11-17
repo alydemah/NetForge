@@ -1,6 +1,7 @@
 package model
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,9 +28,10 @@ type Firewall struct {
 	PollInterval int            `json:"poll_interval" db:"poll_interval"`
 	Status       FirewallStatus `json:"status" db:"status"`
 	LastSyncAt   *time.Time     `json:"last_sync_at" db:"last_sync_at"`
-	LastError    *string        `json:"last_error" db:"last_error"`
-	CreatedAt    time.Time      `json:"created_at" db:"created_at"`
-	UpdatedAt    time.Time      `json:"updated_at" db:"updated_at"`
+	LastError    *string            `json:"last_error" db:"last_error"`
+	Metadata     json.RawMessage   `json:"metadata,omitempty" db:"metadata"`
+	CreatedAt    time.Time         `json:"created_at" db:"created_at"`
+	UpdatedAt    time.Time         `json:"updated_at" db:"updated_at"`
 }
 
 type CreateFirewallInput struct {
